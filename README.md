@@ -23,7 +23,7 @@ See [`screenClick/README.md`](screenClick/README.md) for capture modes, settings
 After changing the extension, rebuild the zip served from the landing page:
 
 ```bash
-cd /path/to/ScreenClick
+cd /path/to/screenclick
 rm -f landing-page/screenclick.zip
 zip -r landing-page/screenclick.zip screenClick -x "*.DS_Store" -x "*/.DS_Store"
 ```
@@ -32,7 +32,7 @@ The archive includes a top-level `screenClick/` folder so users can unzip and lo
 
 ## Landing page
 
-**Live site:** https://shenoy616.github.io/ScreenClick/
+**Live site:** https://shenoy616.github.io/screenclick/
 
 Open `landing-page/index.html` locally or push to `main` to redeploy via GitHub Pages (`.github/workflows/pages.yml`). Keep `screenclick.zip` in that folder in sync with the extension when you release.
 
