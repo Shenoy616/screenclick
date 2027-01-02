@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>What a signed screenshot PDF can and cannot prove | ScreenClick</title>
+  <meta name="description" content="What the hashes and signature on a ScreenClick attestation page show, what they do not show, and how to make a PDF checkable yourself.">
+  <link rel="canonical" href="https://shenoy616.github.io/screenclick/guides/what-a-signed-screenshot-pdf-proves.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="ScreenClick">
+  <meta property="og:title" content="What a signed screenshot PDF can and cannot prove | ScreenClick">
+  <meta property="og:description" content="What the hashes and signature on a ScreenClick attestation page show, what they do not show, and how to make a PDF checkable yourself.">
+  <meta property="og:url" content="https://shenoy616.github.io/screenclick/guides/what-a-signed-screenshot-pdf-proves.html">
+  <meta property="og:image" content="https://shenoy616.github.io/screenclick/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../icon-48.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "What a signed screenshot PDF can and cannot prove", "description": "What the hashes and signature on a ScreenClick attestation page show, what they do not show, and how to make a PDF checkable yourself.", "datePublished": "2027-01-02", "mainEntityOfPage": "https://shenoy616.github.io/screenclick/guides/what-a-signed-screenshot-pdf-proves.html"}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <main id="main" class="article">
+    <p class="article-nav"><a href="../">ScreenClick</a> / Guides</p>
+    <h1>What a signed screenshot PDF can and cannot prove</h1>
+    <p class="article-date">Published <time datetime="2027-01-02">2 January 2027</time></p>
+    <p><strong>Short answer:</strong> the certificate page records fingerprints of what was captured when the PDF was made. On its own it does not prove to another person that the PDF is unchanged, who made it, or when.</p>
+    <h2>What is on the certificate page</h2>
+    <p>ScreenClick hashes each screenshot with SHA-256 (<a href="https://doi.org/10.6028/NIST.FIPS.180-4">NIST FIPS 180-4</a>), chains those hashes in order, and signs the resulting list with ECDSA P-256 (<a href="https://doi.org/10.6028/NIST.FIPS.186-5">NIST FIPS 186-5</a>). The page prints the list's hash, the chain root, the signature and the public key.</p>
+    <h2>The limits</h2>
+    <ul>
+      <li>The signed list itself is not included in the PDF, so a recipient cannot recompute the hashes from the file and check the signature.</li>
+      <li>A new key is created for every export and is not tied to a person or organisation. Someone who edits the content can produce a new certificate with a new key.</li>
+      <li>Times come from your computer's clock. A time vouched for by a third party needs a trusted timestamping service (<a href="https://www.rfc-editor.org/rfc/rfc3161">RFC 3161</a>).</li>
+    </ul>
+    <h2>How to make a file checkable</h2>
+    <p>Hash the saved PDF and send that value through a separate channel, such as the ticket or an email sent at the time. The recipient hashes their copy and compares. On macOS:</p>
+    <pre><code>shasum -a 256 report.pdf</code></pre>
+    <p>On Windows PowerShell:</p>
+    <pre><code>Get-FileHash report.pdf -Algorithm SHA256</code></pre>
+    <p>To see how this works, hash the three letters <code>abc</code> with <code>printf 'abc' | shasum -a 256</code>. The result starts <code>ba7816bf</code>; changing one letter gives a completely different value. A matching hash shows the file is the same as the one you hashed. It does not show that the screenshots were truthful.</p>
+    <p>This is general information, not legal advice. For evidence in a legal or regulated process, ask the people who will rely on it what they require.</p>
+    <p>Next: <a href="record-a-process-as-pdf.html">How to record a step-by-step process in Chrome as a PDF</a>, or <a href="../#install">install ScreenClick</a>.</p>
+  </main>
+</body>
+</html>

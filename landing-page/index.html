@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ScreenClick — Privacy-first workflow evidence. Nothing leaves your machine.</title>
   <meta name="description" content="Privacy-first Chrome extension on the Chrome Web Store: labeled PDF evidence of any workflow, 100% on-device. No network, no analytics, no cloud. For healthcare, legal, compliance, QA, and 12 more teams.">
+  <link rel="canonical" href="https://shenoy616.github.io/screenclick/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ScreenClick">
+  <meta property="og:title" content="ScreenClick — Privacy-first workflow evidence. Nothing leaves your machine.">
+  <meta property="og:description" content="Labeled PDF evidence of any workflow, built on your own computer.">
+  <meta property="og:url" content="https://shenoy616.github.io/screenclick/">
+  <meta property="og:image" content="https://shenoy616.github.io/screenclick/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "ScreenClick", "url": "https://shenoy616.github.io/screenclick/", "applicationCategory": "BrowserApplication", "operatingSystem": "Chrome", "softwareVersion": "1.0.0", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
   <link rel="icon" href="icon-48.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -476,6 +485,10 @@
 
     <div class="faq-list">
       <details>
+        <summary>How do I make a step-by-step guide?</summary>
+        <p>Use Process Record. Read <a href="guides/record-a-process-as-pdf.html">how to record a step-by-step process as a PDF</a>.</p>
+      </details>
+      <details>
         <summary>Is ScreenClick safe for HIPAA, PHI, and patient data?</summary>
         <p>Yes — by architecture, not by policy. ScreenClick makes no network calls, stores captures in local browser storage only, and builds PDFs on-device. Patient data never transits to a cloud server because there is no cloud component. This makes it suitable for EHR workflows, clinical training, and telehealth support where PHI is visible on screen.</p>
       </details>
@@ -493,7 +506,7 @@
       </details>
       <details>
         <summary>Are timestamps tamper-evident?</summary>
-        <p>Yes — on-device. Every capture is stamped in <strong>UTC (ISO 8601)</strong> at the moment it was taken. When you export, ScreenClick adds a final attestation page: SHA-256 hashes of each screenshot, a chained integrity manifest, and an ECDSA P-256 signature — all computed locally with zero network calls. That proves the PDF wasn't altered after export. Times still come from your system clock; for legally binding third-party timestamps (RFC 3161), pair with a trusted timestamp authority.</p>
+        <p>Partly. Every capture is stamped in <strong>UTC (ISO 8601)</strong> at the moment it was taken. When you export, ScreenClick adds a final attestation page: SHA-256 hashes of each screenshot, a chained integrity manifest, and an ECDSA P-256 signature — all computed locally with zero network calls. This records what was captured at export; on its own it does not let someone else prove the PDF was not altered (<a href="guides/what-a-signed-screenshot-pdf-proves.html">what it can and cannot prove</a>). Times still come from your system clock; for legally binding third-party timestamps (RFC 3161), pair with a trusted timestamp authority.</p>
       </details>
       <details>
         <summary>How is this different from Loom?</summary>
@@ -536,6 +549,10 @@
         <span><a href="screenclick.zip" download class="footer-store-link">Download</a></span>
         <span class="footer-dot">·</span>
         <span>Zero network calls</span>
+        <span class="footer-dot">·</span>
+        <span><a href="guides/record-a-process-as-pdf.html" class="footer-store-link">Guide: record a process</a></span>
+        <span class="footer-dot">·</span>
+        <span><a href="guides/what-a-signed-screenshot-pdf-proves.html" class="footer-store-link">Guide: signed PDFs</a></span>
       </div>
     </div>
   </footer>
