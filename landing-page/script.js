@@ -520,7 +520,10 @@ const VERTICALS = [
       requestAnimationFrame(() => {
         const activePill = pillsEl.querySelector('.role-pill.active');
         if (activePill) {
-          activePill.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+          // Scroll only the pill row: scrollIntoView also moved the page on load.
+          const row = activePill.closest('.role-pills-wrap');
+          const offset = activePill.getBoundingClientRect().left - row.getBoundingClientRect().left;
+          row.scrollBy({ left: offset - (row.clientWidth - activePill.offsetWidth) / 2, behavior: 'smooth' });
         }
       });
     }
