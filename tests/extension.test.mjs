@@ -197,3 +197,20 @@ test('timer intervals over 30s keep the worker alive', async () => {
   assert.ok(w.intervals.includes(40000));
   assert.ok(w.intervals.some((ms) => ms < 30000));
 });
+
+test('closing the popup on its filename step unblocks capture', async () => {
+  const w = loadWorker(session({ exportPending: true }));
+  const port = { name: 'screenclick-export', onDisconnect: event() };
+  w.chrome.runtime.onConnect.emit(port);
+  port.onDisconnect.emit();
+  await tick();
+  assert.equal(w.store.exportPending, undefined);
+});
+
+test('Cancel pressed while the PDF is saving does not re-open capture', async () => {
+  const w = loadWorker(session(), { download: 'in_progress' });
+  w.send({ type: 'STOP_AND_SAVE', filename: 'x' }); // never completes
+  await tick();
+  await w.send({ type: 'CANCEL_EXPORT' });
+  assert.equal(w.store.exportPending, true);
+});

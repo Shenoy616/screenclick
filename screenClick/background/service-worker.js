@@ -81,6 +81,11 @@ const TOGGLE_DEBOUNCE_MS = 400;
 let launcherPort = null;
 
 chrome.runtime.onConnect.addListener((port) => {
+  // The popup holds this port while it asks for a filename; it can close at any time.
+  if (port.name === 'screenclick-export') {
+    port.onDisconnect.addListener(() => { abandonExport(); });
+    return;
+  }
   if (port.name !== 'screenclick-launcher') return;
   launcherPort = port;
   port.onDisconnect.addListener(() => {
@@ -547,6 +552,11 @@ async function ensureContentScript(tabId) {
 }
 
 let savingPromise = null;
+
+// Cancel / popup closed. Ignored during a save, which must keep capture blocked.
+async function abandonExport() {
+  if (!savingPromise) await cancelExport();
+}
 
 // One save at a time (popup, side panel and shortcut can all ask).
 function stopAndSave(filename) {
@@ -1022,7 +1032,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await prepareExport();
         sendResponse({ ok: true });
       } else if (msg.type === 'CANCEL_EXPORT') {
-        await cancelExport();
+        await abandonExport();
         sendResponse({ ok: true });
       } else if (msg.type === 'TOGGLE_RECORDING_SHORTCUT') {
         await handleToggleCommand();

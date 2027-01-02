@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS = {
 };
 
 let savingPdf = false;
+let exportPort = null; // lets the worker notice the popup closing mid-export
 let popupSession = { isRecording: false, captureTarget: 'visible', settings: null };
 let recordingAutoCloseTimer = null;
 let recordingAutoCloseEnabled = false;
@@ -256,6 +257,7 @@ function showFilenameInput() {
   els.primaryActions.classList.add('hidden');
   els.infoPanel.classList.add('hidden');
   chrome.runtime.sendMessage({ type: 'PREPARE_EXPORT' }).catch(() => {});
+  exportPort ||= chrome.runtime.connect({ name: 'screenclick-export' });
   setTimeout(() => { els.filenameInput.focus(); els.filenameInput.select(); }, 30);
 }
 
