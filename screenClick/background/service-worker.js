@@ -723,7 +723,7 @@ async function doCapture(meta) {
 
     let dataUrl = null;
     if (captureTarget === 'visible' || captureTarget === 'process') {
-      dataUrl = await captureVisibleTab(state);
+      dataUrl = await captureVisibleTab(state, meta.windowId);
     } else if (captureTarget === 'fullpage') {
       dataUrl = await captureFullPage(state);
     } else if (isScreen) {
@@ -782,8 +782,8 @@ async function doCapture(meta) {
   }
 }
 
-async function captureVisibleTab(state) {
-  const windowId = state.activeWindowId || chrome.windows.WINDOW_ID_CURRENT;
+async function captureVisibleTab(state, windowIdOverride) {
+  const windowId = windowIdOverride || state.activeWindowId || chrome.windows.WINDOW_ID_CURRENT;
   return chrome.tabs.captureVisibleTab(windowId, {
     format: 'jpeg',
     quality: Math.round((state.settings.imageQuality || 0.8) * 100),
@@ -1004,6 +1004,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           actionLabel: msg.actionLabel,
           elementInfo: msg.elementInfo,
           pageUrl: msg.pageUrl,
+          windowId: sender.tab?.windowId,
         });
         sendResponse({ ok: true });
       } else if (msg.type === 'SETTINGS_CHANGED') {
@@ -1182,9 +1183,14 @@ chrome.runtime.onInstalled.addListener(async () => {
   await warnIfShortcutsUnassigned();
 });
 
-chrome.tabs.onActivated.addListener(async ({ tabId }) => {
-  const { isRecording } = await getState();
-  if (isRecording) await pushRecordingStateToTab(tabId);
+chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+  const { isRecording, captureTarget, activeWindowId } = await getState();
+  if (!isRecording) return;
+  // Follow tab switches, so timer and manual shots carry the visible page's URL.
+  if ((captureTarget === 'visible' || captureTarget === 'process') && windowId === activeWindowId) {
+    await setState({ activeTabId: tabId });
+  }
+  await pushRecordingStateToTab(tabId);
 });
 
 chrome.runtime.onStartup.addListener(restoreOnWake);
