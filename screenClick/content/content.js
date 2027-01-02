@@ -334,10 +334,8 @@
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
 
-    // Mask sensitive fields. For type=password we still capture the action
-    // but redact the value. Don't include the actual characters.
-    const isPassword = el.tagName === 'INPUT' && (el.getAttribute('type') || '').toLowerCase() === 'password';
-    const preview = isPassword
+    // Mask sensitive fields: we still capture the action but redact the value.
+    const preview = isSensitiveField(el)
       ? '\u2022'.repeat(Math.min(8, finalValue.length))
       : (finalValue.length > 60 ? finalValue.slice(0, 60) + '...' : finalValue);
 
@@ -453,6 +451,12 @@
     }
     if (el.isContentEditable) return true;
     return false;
+  }
+
+  // Passwords (also when "show password" flips the type), one-time codes, card data.
+  function isSensitiveField(el) {
+    if ((el.getAttribute('type') || '').toLowerCase() === 'password') return true;
+    return /\b(current-password|new-password|one-time-code|cc-[a-z-]+)\b/i.test(el.getAttribute('autocomplete') || '');
   }
 
   // ARIA roles that mean "no semantics, decorative only". Never use these
@@ -583,8 +587,12 @@
     const title = (target.getAttribute('title') || '').trim();
     const placeholder = (target.getAttribute('placeholder') || '').trim();
     const name = (target.getAttribute('name') || '').trim();
-    let text = (target.innerText || target.textContent || '').trim().replace(/\s+/g, ' ');
-    const value = target.value || '';
+    // A field's content is what the user typed: never use it to name the field.
+    const isField = tag === 'textarea' || target.isContentEditable;
+    let text = isField ? '' : (target.innerText || target.textContent || '').trim().replace(/\s+/g, ' ');
+    const isButtonInput = tag === 'input'
+      && ['submit', 'button', 'reset'].includes((target.getAttribute('type') || '').toLowerCase());
+    const value = isButtonInput ? (target.value || '') : '';
 
     if ((tag === 'a' || role === 'link') && !text) {
       const linkName = linkAccessibleName(target);
