@@ -281,7 +281,7 @@ em, .serif-italic {
 }
 
 @media (max-width: 900px) {
-  .hero-grid { grid-template-columns: 1fr; }
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }
   .hero-visual { order: -1; max-width: 420px; margin: 0 auto; width: 100%; }
 }
 
@@ -1639,3 +1639,15 @@ em, .serif-italic {
   html { scroll-behavior: auto; }
   .pdf-mock { animation: none; }
 }
+
+/* Guides and 404 */
+.article { max-width: 68ch; margin: 0 auto; padding: 48px var(--gutter) 80px; line-height: 1.7; overflow-wrap: break-word; }
+.article h1 { font-family: var(--serif); font-size: clamp(32px, 6vw, 44px); font-weight: 500; line-height: 1.15; margin: 16px 0 8px; }
+.article h2 { font-size: 20px; margin: 32px 0 8px; }
+.article p, .article ul, .article ol { margin: 12px 0; }
+.article ul, .article ol { padding-left: 22px; }
+.article li { margin: 6px 0; }
+.article a, .faq-list a { color: var(--accent-dark); text-decoration: underline; }
+.article pre { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 16px; overflow-x: auto; font-family: var(--mono); font-size: 13px; }
+.article code { font-family: var(--mono); font-size: 0.9em; }
+.article-nav, .article-date { font-size: 14px; color: var(--ink-mid); }

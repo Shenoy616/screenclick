@@ -36,6 +36,14 @@ The archive includes a top-level `screenClick/` folder so users can unzip and lo
 
 Open `landing-page/index.html` locally or push to `main` to redeploy via GitHub Pages (`.github/workflows/pages.yml`). Keep `screenclick.zip` in that folder in sync with the extension when you release.
 
+## Tests
+
+```bash
+node --test tests/*.test.mjs
+```
+
+They also check that the download zip matches `screenClick/`.
+
 ## Privacy
 
 All capture and PDF generation runs on-device. No network calls, analytics, or remote storage.

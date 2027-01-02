@@ -46,6 +46,7 @@
   // Page-level fallback when chrome.commands is not bound (common for unpacked extensions).
   function bindActivationShortcut({ allowToggle = () => true } = {}) {
     document.addEventListener('keydown', (e) => {
+      if (!e.isTrusted) return; // a web page must not start or stop capture
       if (isEditableTarget(e.target)) return;
       if (!isToggleShortcutKey(e)) return;
       if (!allowToggle()) return;

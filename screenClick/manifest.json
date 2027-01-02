@@ -55,11 +55,5 @@
       "run_at": "document_idle",
       "all_frames": true
     }
-  ],
-  "web_accessible_resources": [
-    {
-      "resources": ["lib/jspdf.umd.min.js"],
-      "matches": ["<all_urls>"]
-    }
   ]
 }

@@ -13,6 +13,9 @@ const { jsPDF } = window.jspdf;
 let screenStream = null;
 let screenVideoEl = null;
 
+// Screenshots received for the PDF being built.
+let pendingShots = [];
+
 // Buffer used to ensure freshness between calls; resets on RESET_STITCH_BUFFER.
 let _stitchSeq = 0;
 
@@ -22,8 +25,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     try {
       let result;
       switch (msg.type) {
+        case 'PDF_BEGIN':
+          pendingShots = [];
+          result = { ok: true };
+          break;
+        case 'PDF_ADD_SHOT':
+          pendingShots.push(msg.shot);
+          result = { ok: true };
+          break;
         case 'BUILD_PDF_OFFSCREEN':
-          result = { ok: true, dataUrl: await buildPdf(msg.screenshots, msg.settings, msg.session) };
+          result = { ok: true, url: await buildPdf(pendingShots, msg.settings, msg.session) };
+          pendingShots = [];
           break;
         case 'STITCH_TILES':
           result = { ok: true, dataUrl: await stitchTiles(msg) };
@@ -429,9 +441,8 @@ async function buildPdf(screenshots, settings, sessionMeta = {}) {
     publicKeyJwk: signed.publicKeyJwk,
   }, margin);
 
-  const raw = pdf.output('datauristring');
-  const b64 = raw.split(',')[1] || '';
-  return 'data:application/pdf;base64,' + b64;
+  // A blob URL has no size limit; it lives until this document is closed.
+  return URL.createObjectURL(pdf.output('blob'));
 }
 
 function fitText(pdf, text, maxWidth) {

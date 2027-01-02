@@ -65,8 +65,12 @@ const LAUNCHER_REQUEST_TIMEOUT_MS = 20000;
 const FULLPAGE_TILE_SETTLE_MS = 280;
 // Max number of tiles for a full-page capture (safety cap on infinite pages).
 const FULLPAGE_MAX_TILES = 30;
+// An MV3 worker is stopped after 30s idle; any extension API call resets that.
+const KEEPALIVE_MS = 20000;
+const pingWorker = () => { chrome.runtime.getPlatformInfo(); };
 
 let timerHandle = null;
+let keepAliveHandle = null;
 let captureChain = Promise.resolve();
 let lastCaptureAt = 0;
 let lastKeyboardCaptureAt = 0;
@@ -77,6 +81,11 @@ const TOGGLE_DEBOUNCE_MS = 400;
 let launcherPort = null;
 
 chrome.runtime.onConnect.addListener((port) => {
+  // The popup holds this port while it asks for a filename; it can close at any time.
+  if (port.name === 'screenclick-export') {
+    port.onDisconnect.addListener(() => { abandonExport(); });
+    return;
+  }
   if (port.name !== 'screenclick-launcher') return;
   launcherPort = port;
   port.onDisconnect.addListener(() => {
@@ -542,44 +551,88 @@ async function ensureContentScript(tabId) {
   }
 }
 
-async function stopAndSave(filename) {
+let savingPromise = null;
+
+// Cancel / popup closed. Ignored during a save, which must keep capture blocked.
+async function abandonExport() {
+  if (!savingPromise) await cancelExport();
+}
+
+// One save at a time (popup, side panel and shortcut can all ask).
+function stopAndSave(filename) {
+  if (!savingPromise) {
+    savingPromise = doStopAndSave(filename).finally(() => { savingPromise = null; });
+  }
+  return savingPromise;
+}
+
+async function doStopAndSave(filename) {
   stopTimer();
-  await chrome.storage.local.remove('exportPending');
+  // Block new captures and let any in-flight one land before reading the list.
+  await setExportPending(true);
+  await captureChain;
   const { screenshots, settings, captureTarget } = await getState();
 
-  if (captureTarget === 'screen') {
-    await stopScreenCaptureSession();
-  }
-
   if (screenshots.length === 0) {
+    if (captureTarget === 'screen') await stopScreenCaptureSession();
+    await chrome.storage.local.remove('exportPending');
     await setState({ isRecording: false });
     await updateBadge();
     await closeOffscreen();
     return { ok: false, reason: 'No screenshots captured. Nothing to save.' };
   }
 
+  const keepAlive = setInterval(pingWorker, KEEPALIVE_MS);
   try {
-    const { sessionStartedAt, sessionStartedAtUtc } = await getState();
+    const { sessionStartedAt, sessionStartedAtUtc } = await chrome.storage.local.get(
+      ['sessionStartedAt', 'sessionStartedAtUtc'],
+    );
     const session = {
       startedAt: sessionStartedAt,
       startedAtUtc: sessionStartedAtUtc,
       endedAt: Date.now(),
       endedAtUtc: new Date().toISOString(),
     };
-    const pdfDataUrl = await buildPdfViaOffscreen(screenshots, settings, session);
-    await chrome.downloads.download({
-      url: pdfDataUrl,
+    const pdfUrl = await buildPdfViaOffscreen(screenshots, settings, session);
+    const downloadId = await chrome.downloads.download({
+      url: pdfUrl,
       filename: `${sanitizeFilename(filename)}.pdf`,
       saveAs: true,
     });
+    // The session is only cleared once the file is really on disk.
+    await waitForDownload(downloadId);
+    if (captureTarget === 'screen') await stopScreenCaptureSession();
+    await chrome.storage.local.remove('exportPending');
     await setState({ isRecording: false, screenshots: [] });
     await updateBadge();
     await closeOffscreen();
     return { ok: true, count: screenshots.length };
   } catch (e) {
-    console.error('[QA Tool] PDF build failed:', e);
+    console.error('[QA Tool] PDF save failed:', e);
+    await closeOffscreen();
+    await cancelExport();
     return { ok: false, reason: e.message || String(e) };
+  } finally {
+    clearInterval(keepAlive);
   }
+}
+
+// Resolves when the download completes; rejects if the user cancels or it fails.
+function waitForDownload(id) {
+  return new Promise((resolve, reject) => {
+    const finish = (state) => {
+      if (state !== 'complete' && state !== 'interrupted') return;
+      chrome.downloads.onChanged.removeListener(onChanged);
+      if (state === 'complete') resolve();
+      else reject(new Error('PDF was not saved. Your screenshots are still here.'));
+    };
+    const onChanged = (delta) => {
+      if (delta.id === id) finish(delta.state?.current);
+    };
+    chrome.downloads.onChanged.addListener(onChanged);
+    // It may have finished before the listener was attached.
+    chrome.downloads.search({ id }).then(([item]) => finish(item?.state), reject);
+  });
 }
 
 function sanitizeFilename(name) {
@@ -643,16 +696,18 @@ async function sendToOffscreen(msg) {
 
 async function buildPdfViaOffscreen(screenshots, settings, session) {
   await ensureOffscreen();
-  const response = await sendToOffscreen({
-    type: 'BUILD_PDF_OFFSCREEN',
-    screenshots,
-    settings,
-    session,
-  });
-  if (!response || !response.ok) {
-    throw new Error((response && response.error) || 'PDF builder did not respond.');
-  }
-  return response.dataUrl;
+  // One message per screenshot: a whole session can exceed Chrome's 64 MiB message limit.
+  const send = async (msg) => {
+    const response = await sendToOffscreen(msg);
+    if (!response || !response.ok) {
+      throw new Error((response && response.error) || 'PDF builder did not respond.');
+    }
+    return response;
+  };
+  await send({ type: 'PDF_BEGIN' });
+  for (const shot of screenshots) await send({ type: 'PDF_ADD_SHOT', shot });
+  const { url } = await send({ type: 'BUILD_PDF_OFFSCREEN', settings, session });
+  return url;
 }
 
 // ---------- Capture pipeline ----------
@@ -723,7 +778,7 @@ async function doCapture(meta) {
 
     let dataUrl = null;
     if (captureTarget === 'visible' || captureTarget === 'process') {
-      dataUrl = await captureVisibleTab(state);
+      dataUrl = await captureVisibleTab(state, meta.windowId);
     } else if (captureTarget === 'fullpage') {
       dataUrl = await captureFullPage(state);
     } else if (isScreen) {
@@ -782,8 +837,8 @@ async function doCapture(meta) {
   }
 }
 
-async function captureVisibleTab(state) {
-  const windowId = state.activeWindowId || chrome.windows.WINDOW_ID_CURRENT;
+async function captureVisibleTab(state, windowIdOverride) {
+  const windowId = windowIdOverride || state.activeWindowId || chrome.windows.WINDOW_ID_CURRENT;
   return chrome.tabs.captureVisibleTab(windowId, {
     format: 'jpeg',
     quality: Math.round((state.settings.imageQuality || 0.8) * 100),
@@ -884,10 +939,12 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 function startTimer(interval) {
   stopTimer();
   timerHandle = setInterval(triggerTimerCapture, interval);
+  if (interval > KEEPALIVE_MS) keepAliveHandle = setInterval(pingWorker, KEEPALIVE_MS);
 }
 
 function stopTimer() {
   if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+  if (keepAliveHandle) { clearInterval(keepAliveHandle); keepAliveHandle = null; }
 }
 
 async function triggerTimerCapture() {
@@ -952,11 +1009,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       } else if (msg.type === 'SCREEN_STREAM_ENDED') {
         const { isRecording, captureTarget } = await getState();
         if (isRecording && captureTarget === 'screen') {
+          const { screenshots } = await getState();
           await chrome.storage.local.set({
-            lastCaptureError: 'Screen sharing stopped. Start Screen or Window mode again.',
+            lastCaptureError: screenshots.length
+              ? 'Screen sharing stopped. Use Stop and Save PDF to keep your screenshots.'
+              : 'Screen sharing stopped. Start Screen or Window mode again.',
           });
           await stopScreenCaptureSession();
-          await setState({ isRecording: false });
+          // Ending the session here would leave no way to save what was captured.
+          if (!screenshots.length) await setState({ isRecording: false });
           stopTimer();
           await updateBadge();
         }
@@ -971,7 +1032,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await prepareExport();
         sendResponse({ ok: true });
       } else if (msg.type === 'CANCEL_EXPORT') {
-        await cancelExport();
+        await abandonExport();
         sendResponse({ ok: true });
       } else if (msg.type === 'TOGGLE_RECORDING_SHORTCUT') {
         await handleToggleCommand();
@@ -1004,6 +1065,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           actionLabel: msg.actionLabel,
           elementInfo: msg.elementInfo,
           pageUrl: msg.pageUrl,
+          windowId: sender.tab?.windowId,
         });
         sendResponse({ ok: true });
       } else if (msg.type === 'SETTINGS_CHANGED') {
@@ -1182,9 +1244,14 @@ chrome.runtime.onInstalled.addListener(async () => {
   await warnIfShortcutsUnassigned();
 });
 
-chrome.tabs.onActivated.addListener(async ({ tabId }) => {
-  const { isRecording } = await getState();
-  if (isRecording) await pushRecordingStateToTab(tabId);
+chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+  const { isRecording, captureTarget, activeWindowId } = await getState();
+  if (!isRecording) return;
+  // Follow tab switches, so timer and manual shots carry the visible page's URL.
+  if ((captureTarget === 'visible' || captureTarget === 'process') && windowId === activeWindowId) {
+    await setState({ activeTabId: tabId });
+  }
+  await pushRecordingStateToTab(tabId);
 });
 
 chrome.runtime.onStartup.addListener(restoreOnWake);
