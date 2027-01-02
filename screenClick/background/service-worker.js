@@ -70,6 +70,7 @@ const KEEPALIVE_MS = 20000;
 const pingWorker = () => { chrome.runtime.getPlatformInfo(); };
 
 let timerHandle = null;
+let keepAliveHandle = null;
 let captureChain = Promise.resolve();
 let lastCaptureAt = 0;
 let lastKeyboardCaptureAt = 0;
@@ -928,10 +929,12 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 function startTimer(interval) {
   stopTimer();
   timerHandle = setInterval(triggerTimerCapture, interval);
+  if (interval > KEEPALIVE_MS) keepAliveHandle = setInterval(pingWorker, KEEPALIVE_MS);
 }
 
 function stopTimer() {
   if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+  if (keepAliveHandle) { clearInterval(keepAliveHandle); keepAliveHandle = null; }
 }
 
 async function triggerTimerCapture() {
@@ -996,11 +999,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       } else if (msg.type === 'SCREEN_STREAM_ENDED') {
         const { isRecording, captureTarget } = await getState();
         if (isRecording && captureTarget === 'screen') {
+          const { screenshots } = await getState();
           await chrome.storage.local.set({
-            lastCaptureError: 'Screen sharing stopped. Start Screen or Window mode again.',
+            lastCaptureError: screenshots.length
+              ? 'Screen sharing stopped. Use Stop and Save PDF to keep your screenshots.'
+              : 'Screen sharing stopped. Start Screen or Window mode again.',
           });
           await stopScreenCaptureSession();
-          await setState({ isRecording: false });
+          // Ending the session here would leave no way to save what was captured.
+          if (!screenshots.length) await setState({ isRecording: false });
           stopTimer();
           await updateBadge();
         }
